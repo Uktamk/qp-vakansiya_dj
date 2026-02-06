@@ -14,7 +14,7 @@ from django.core.validators import MinLengthValidator
 from django.db import models
 from django.utils import timezone
 
-from utils.utils import generate_random_username
+from qalb_house.utils.utils import generate_random_username
 
 
 # Create your models here.
