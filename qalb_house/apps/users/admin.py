@@ -27,10 +27,25 @@ class UserQuestionnaireAnswerInline(admin.TabularInline):
     has_delete_permission = lambda self, request, obj: False
 
 
+class UserQuestionnaireSessionInline(admin.TabularInline):
+    model = models.UserQuestionnaireSession
+    extra = 0
+    # raw_id_fields = ("user",)
+
+    # def is_correct_icon(self, obj):
+    #     if obj.questionnaire_answer and obj.questionnaire_answer.is_correct:
+    #         return format_html('<span style="color:green;">{}</span>', "✔")
+    #     return format_html('<span style="color:red;">{}</span>', "✘")
+
+    # is_correct_icon.boolean = True
+
+    has_add_permission = lambda self, request, obj: False
+    has_change_permission = lambda self, request, obj: False
+    has_delete_permission = lambda self, request, obj: False
+
+
 class UserAdmin(admin.ModelAdmin):
-    inlines = [
-        UserQuestionnaireAnswerInline,
-    ]
+    inlines = [UserQuestionnaireAnswerInline, UserQuestionnaireSessionInline]
     # model = models.User
     list_display = "pk", "first_name", "telegram_id", "is_blocked", "phone_number"
     list_filter = (

@@ -225,6 +225,7 @@ class AnswerForPostSecondQuestion(views.APIView):
     def post(self, request):
         telegram_id = request.data.get("telegram_id")
         phone_number = request.data.get("phone_number")
+        status = request.data.get("status")
         if not telegram_id:
             return response.Response(
                 data={
@@ -241,6 +242,14 @@ class AnswerForPostSecondQuestion(views.APIView):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if not status:
+            return response.Response(
+                data={
+                    "message": "status is required",
+                    "ok": False,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         try:
             user = users_m.User.objects.get(telegram_id=telegram_id)
             session = user.sessions.all().first()
@@ -252,16 +261,37 @@ class AnswerForPostSecondQuestion(views.APIView):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        user.phone_number = phone_number
-        session.status = users_m.UserQuestionnaireSession.STATUS_CHOICES.FINISHED
-        session.is_finished = True
-        session.finished_at = timezone.now()
-        session.save()
-        user.save()
-        return response.Response(
-            data={
-                "message": "User phone number updated",
-                "ok": True,
-            },
-            status=status.HTTP_200_OK,
-        )
+        if status:
+            user.phone_number = phone_number
+            user.is_interviewed = True
+            session.status = users_m.UserQuestionnaireSession.STATUS_CHOICES.FINISHED
+            session.is_finished = True
+            session.finished_at = timezone.now()
+            session.reply_text = (
+                "Kontaktlaringiz qabul qilindi. Sizga tez orada bog'lanamiz."
+            )
+            session.save()
+            user.save()
+            return response.Response(
+                data={
+                    "message": "User phone number updated",
+                    "ok": True,
+                },
+                status=status.HTTP_200_OK,
+            )
+        else:
+            user.phone_number = None
+            user.is_interviewed = True
+            user.is_blocked = True
+            session.status = users_m.UserQuestionnaireSession.STATUS_CHOICES.FINISHED
+            session.is_finished = True
+            session.finished_at = timezone.now()
+            session.reply_text = """"Qalb house"ga qiziqish bildirganingiz va e'tiboringiz uchun rahmat!"""
+            session.save()
+            return response.Response(
+                data={
+                    "message": "User phone number not updated",
+                    "ok": False,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )

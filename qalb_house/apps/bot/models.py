@@ -25,7 +25,7 @@ class QuestionnaireAnswer(models.Model):
         "Questionnaire", on_delete=models.CASCADE, related_name="answers"
     )
     ordering = models.PositiveSmallIntegerField(default=100)
-    text = models.CharField(max_length=100)
+    text = models.CharField(max_length=200)
     is_correct = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
