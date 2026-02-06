@@ -198,8 +198,6 @@ class AnswerForPostFirstQuestion(views.APIView):
                 user.is_blocked = True
                 session.reply_text = """
 "Qalb house"ga qiziqish bildirganingiz va e'tiboringiz uchun rahmat!
-
-Lekin hozirda biz bu makonni ruhiy holatning boshqa bosqichida bo'lgan ayollar uchun tashkil qilayapmiz.
 """
                 session.save()
                 return response.Response(
