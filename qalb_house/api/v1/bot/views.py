@@ -1,0 +1,267 @@
+from rest_framework import views, generics, response, status, serializers
+from bot import models as m
+from users import models as users_m
+from api.v1 import permissions as p
+from django.shortcuts import get_object_or_404
+import api.v1.bot.serializers as s
+from django.utils import timezone
+
+
+class GetQuestionnaireAPIView(generics.RetrieveAPIView):
+    permission_classes = [p.TelegramBotPermission]
+    queryset = m.Questionnaire.objects.filter(is_draft=False)
+    serializer_class = s.QuestionnaireSerializer
+    lookup_field = "id"
+
+
+class CreateUserPollAnswerAPIView(views.APIView):
+    permission_classes = [p.TelegramBotPermission]
+
+    def post(
+        self,
+        request,
+    ):
+        serializer = s.ValidateUserPollAnswerSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        validated_data = serializer.validated_data
+        try:
+            questionnaire = m.Questionnaire.objects.get(
+                id=validated_data["questionnaire_id"]
+            )
+            user = users_m.User.objects.get(telegram_id=validated_data["telegram_id"])
+            session = user.sessions.all().first()
+            if not session:
+                raise serializers.ValidationError("Сессия не найдена")
+            if session.questionnaire_id != questionnaire.id:
+                raise serializers.ValidationError("Это не текущий вопрос сессии")
+            answers = list(questionnaire.answers.order_by("ordering"))
+            idx = validated_data["answer_id"]
+            if idx < 0 or idx >= len(answers):
+                raise serializers.ValidationError("Некорректный индекс ответа")
+            answer = answers[idx]
+            if answer.is_correct:
+                m.UserQuestionnaireAnswer.objects.create(
+                    user=user,
+                    questionnaire_answer=answer,
+                )
+                next_questionnaire = (
+                    m.Questionnaire.objects.filter(ordering__gt=questionnaire.ordering)
+                    .order_by("ordering")
+                    .first()
+                )
+                if next_questionnaire:
+                    session.questionnaire = next_questionnaire
+                    session.current_ordering = next_questionnaire.ordering
+                    session.save()
+                    return response.Response(
+                        data={
+                            "message": "Answer is correct, moving to next question",
+                            "ok": True,
+                            "status_code": "moving_to_next_question",
+                            "next_questionnaire": next_questionnaire.id,
+                        },
+                        status=status.HTTP_200_OK,
+                    )
+                else:
+                    session.is_finished = True
+                    session.finished_at = timezone.now()
+                    session.status = users_m.UserQuestionnaireSession.STATUS_CHOICES.waiting_for_answer_1
+                    user.is_interviewed = True
+                    session.save()
+                    user.save()
+                    return response.Response(
+                        data={
+                            "message": "Answer is correct, questionnaire is finished",
+                            "ok": True,
+                            "status_code": "finished",
+                        },
+                        status=status.HTTP_200_OK,
+                    )
+            else:
+                m.UserQuestionnaireAnswer.objects.create(
+                    user=user,
+                    questionnaire_answer=answer,
+                )
+                session.is_finished = True
+                session.finished_at = timezone.now()
+                session.status = (
+                    users_m.UserQuestionnaireSession.STATUS_CHOICES.FINISHED
+                )
+                user.is_interviewed = True
+                user.is_blocked = True
+                session.reply_text = (
+                    questionnaire.incorrect_answer_text
+                    if questionnaire.incorrect_answer_text
+                    else "Вы заблокированы"
+                )
+                user.save()
+                session.save()
+                return response.Response(
+                    data={
+                        "message": "Answer is incorrect, questionnaire is finished",
+                        "ok": True,
+                        "status_code": "finished_incorrect",
+                        "reply_text": session.reply_text,
+                    },
+                    status=status.HTTP_200_OK,
+                )
+        except m.Questionnaire.DoesNotExist:
+            return response.Response(
+                data={
+                    "message": "Questionnaire does not exist",
+                    "ok": False,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except users_m.User.DoesNotExist:
+            return response.Response(
+                data={
+                    "message": "User does not exist",
+                    "ok": False,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+
+class AnswerForPostFirstQuestion(views.APIView):
+    permission_classes = [p.TelegramBotPermission]
+
+    def post(self, request):
+        telegram_id = request.data.get("telegram_id")
+        s_status = request.data.get("status")
+        if not telegram_id:
+            return response.Response(
+                data={
+                    "message": "telegram_id is required",
+                    "ok": False,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not s_status:
+            return response.Response(
+                data={
+                    "message": "status is required",
+                    "ok": False,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if str(s_status).lower() in {"t", "y", "yes", "true", "on", "1", 1, True}:
+            s_status = True
+        elif str(s_status).lower() in {
+            "f",
+            "n",
+            "no",
+            "false",
+            "off",
+            "0",
+            0,
+            0.0,
+            False,
+        }:
+            s_status = False
+        else:
+            return response.Response(
+                {"message": "Invalid status", "ok": False}, status=400
+            )
+        try:
+            user = users_m.User.objects.get(telegram_id=telegram_id)
+            session = user.sessions.all().first()
+            if (
+                session.status
+                != users_m.UserQuestionnaireSession.STATUS_CHOICES.waiting_for_answer_1
+            ):
+                return response.Response(
+                    data={
+                        "message": "Session is not waiting for answer 1",
+                        "ok": False,
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if s_status:
+                session.status = (
+                    users_m.UserQuestionnaireSession.STATUS_CHOICES.waiting_for_answer_2
+                )
+                session.save()
+                return response.Response(
+                    data={
+                        "message": "Session status updated",
+                        "ok": True,
+                    }
+                )
+            else:
+                session.status = (
+                    users_m.UserQuestionnaireSession.STATUS_CHOICES.FINISHED
+                )
+                session.is_finished = True
+                session.finished_at = timezone.now()
+                user.is_interviewed = True
+                user.is_blocked = True
+                session.reply_text = """
+"Qalb house"ga qiziqish bildirganingiz va e'tiboringiz uchun rahmat!
+
+Lekin hozirda biz bu makonni ruhiy holatning boshqa bosqichida bo'lgan ayollar uchun tashkil qilayapmiz.
+"""
+                session.save()
+                return response.Response(
+                    data={
+                        "message": "Session status updated",
+                        "ok": True,
+                    },
+                    status=status.HTTP_200_OK,
+                )
+        except users_m.User.DoesNotExist:
+            return response.Response(
+                data={
+                    "message": "User does not exist",
+                    "ok": False,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+
+class AnswerForPostSecondQuestion(views.APIView):
+    permission_classes = [p.TelegramBotPermission]
+
+    def post(self, request):
+        telegram_id = request.data.get("telegram_id")
+        phone_number = request.data.get("phone_number")
+        if not telegram_id:
+            return response.Response(
+                data={
+                    "message": "telegram_id is required",
+                    "ok": False,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not phone_number:
+            return response.Response(
+                data={
+                    "message": "phone_number is required",
+                    "ok": False,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            user = users_m.User.objects.get(telegram_id=telegram_id)
+            session = user.sessions.all().first()
+        except users_m.User.DoesNotExist:
+            return response.Response(
+                data={
+                    "message": "User does not exist",
+                    "ok": False,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        user.phone_number = phone_number
+        session.status = users_m.UserQuestionnaireSession.STATUS_CHOICES.FINISHED
+        session.is_finished = True
+        session.finished_at = timezone.now()
+        session.save()
+        user.save()
+        return response.Response(
+            data={
+                "message": "User phone number updated",
+                "ok": True,
+            },
+            status=status.HTTP_200_OK,
+        )

@@ -1,0 +1,15 @@
+.DS_Store
+.idea
+__pycache__/
+*.pyc
+*.sqlite3
+/venv/
+.env
+config/prod_config.py
+/media/
+/static/
+celerybeat-schedule
+celerybeat-schedule.db
+!.gitkeep
+eskiz_token.json
+logs/*
