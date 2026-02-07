@@ -197,7 +197,7 @@ class AnswerForPostFirstQuestion(views.APIView):
                 user.is_interviewed = True
                 user.is_blocked = True
                 session.reply_text = """
-"Qalb house"ga qiziqish bildirganingiz va e'tiboringiz uchun rahmat!
+❤️"Qalb house"ga qiziqish bildirganingiz va e'tiboringiz uchun rahmat!
 """
                 session.save()
                 return response.Response(
@@ -265,9 +265,11 @@ class AnswerForPostSecondQuestion(views.APIView):
             session.status = users_m.UserQuestionnaireSession.STATUS_CHOICES.FINISHED
             session.is_finished = True
             session.finished_at = timezone.now()
-            session.reply_text = (
-                "Kontaktlaringiz qabul qilindi. Sizga tez orada bog'lanamiz."
-            )
+            session.reply_text = """
+✅ Kontaktlaringiz qabul qilindi. 
+
+🥰 Sizga tez orada bog'lanamiz.
+"""
             session.save()
             user.save()
             return response.Response(
@@ -284,7 +286,7 @@ class AnswerForPostSecondQuestion(views.APIView):
             session.status = users_m.UserQuestionnaireSession.STATUS_CHOICES.FINISHED
             session.is_finished = True
             session.finished_at = timezone.now()
-            session.reply_text = """"Qalb house"ga qiziqish bildirganingiz va e'tiboringiz uchun rahmat!"""
+            session.reply_text = """"❤️"Qalb house"ga qiziqish bildirganingiz va e'tiboringiz uchun rahmat!"""
             session.save()
             return response.Response(
                 data={
