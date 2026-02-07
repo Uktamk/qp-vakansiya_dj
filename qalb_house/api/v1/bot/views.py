@@ -223,7 +223,7 @@ class AnswerForPostSecondQuestion(views.APIView):
     def post(self, request):
         telegram_id = request.data.get("telegram_id")
         phone_number = request.data.get("phone_number")
-        status = request.data.get("status")
+        rstatus = request.data.get("status")
         if not telegram_id:
             return response.Response(
                 data={
@@ -240,7 +240,7 @@ class AnswerForPostSecondQuestion(views.APIView):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        if not status:
+        if not rstatus:
             return response.Response(
                 data={
                     "message": "status is required",
@@ -259,7 +259,7 @@ class AnswerForPostSecondQuestion(views.APIView):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        if status:
+        if rstatus:
             user.phone_number = phone_number
             user.is_interviewed = True
             session.status = users_m.UserQuestionnaireSession.STATUS_CHOICES.FINISHED
