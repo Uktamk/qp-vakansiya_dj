@@ -2,6 +2,15 @@ from django.contrib import admin
 from . import models
 from bot import models as bot_models
 from django.utils.html import format_html
+import threading
+import telebot
+import logging
+from django.conf import settings
+from django.db import transaction
+from telebot.apihelper import ApiTelegramException, ApiException
+import time
+
+logger = logging.getLogger(__name__)
 
 
 class UserQuestionnaireAnswerInline(admin.TabularInline):
@@ -44,17 +53,105 @@ class UserQuestionnaireSessionInline(admin.TabularInline):
     has_delete_permission = lambda self, request, obj: False
 
 
+def _delete_user_by_telegram_id(telegram_id: str):
+    try:
+        with transaction.atomic():
+            user = models.User.objects.select_for_update().get(telegram_id=telegram_id)
+            user.delete()  # 🔥 CASCADE сработает автоматически
+    except models.User.DoesNotExist:
+        logger.warning("User not found for telegram_id=%s", telegram_id)
+    except Exception as e:
+        logger.exception(
+            "Error deleting user telegram_id=%s: %s",
+            telegram_id,
+            e,
+        )
+
+
+def _send_broadcast_message(users):
+    try:
+        bot = telebot.TeleBot(
+            token=settings.TELEGRAM_BOT_TOKEN,
+            parse_mode="HTML",
+        )
+
+        for user in users:
+            user_id = user["id"]
+            telegram_id = user["telegram_id"]
+
+            if not telegram_id:
+                continue
+
+            try:
+                bot.send_message(
+                    chat_id=int(telegram_id),
+                    text="""
+Botga bir vaqtning o‘zida ko‘p foydalanuvchi kirgani sababli serverda uzilish yuz berdi 😔
+
+Sizdan iltimos, so‘rovnomadan qayta o‘ting ☺️🌸
+
+Buning uchun pastdagi tugmani bosing 👇🏻                    
+""",
+                    reply_markup=telebot.util.quick_markup(
+                        {"So'rovnomani boshlash": {"callback_data": "start"}}
+                    ),
+                )
+                time.sleep(0.3)
+
+            except (ApiException, ApiTelegramException) as e:
+                logger.warning(
+                    "Telegram user unreachable, deleting user telegram_id=%s",
+                    telegram_id,
+                )
+
+                _delete_user_by_telegram_id(telegram_id)
+
+            except Exception as e:
+                logger.exception(
+                    "Send error user_id=%s telegram_id=%s: %s",
+                    user_id,
+                    telegram_id,
+                    e,
+                )
+
+    except Exception as e:
+        logger.exception("Fatal error in broadcast thread: %s", e)
+
+
+@admin.action(description="Выслать сообщение и удалить недоступных пользователей")
+def mail_users_than_delete(modeladmin, request, queryset):
+    users = list(queryset.values("id", "telegram_id"))
+
+    if not users:
+        modeladmin.message_user(request, "Выберите пользователей", level="error")
+        return
+
+    t = threading.Thread(
+        target=_send_broadcast_message,
+        args=(users,),
+        daemon=True,
+    )
+    t.start()
+
+    modeladmin.message_user(
+        request,
+        f"Фоновая рассылка запущена для {len(users)} пользователей.",
+        level="info",
+    )
+
+
 class UserAdmin(admin.ModelAdmin):
     inlines = [UserQuestionnaireAnswerInline, UserQuestionnaireSessionInline]
     # model = models.User
     list_display = "pk", "first_name", "telegram_id", "is_blocked", "phone_number"
-    list_filter = (
-        "is_blocked",
-        "is_interviewed",
-        "sessions__status"
+    list_filter = ("is_blocked", "is_interviewed", "sessions__status")
+    search_fields = (
+        "telegram_username",
+        "telegram_id",
+        "first_name",
     )
-    search_fields = ("telegram_username", "telegram_id", "first_name",)
     readonly_fields = ("password", "username", "last_login")
+    actions = (mail_users_than_delete,)
     fieldsets = (
         (
             ("Telegram / Custom fields"),

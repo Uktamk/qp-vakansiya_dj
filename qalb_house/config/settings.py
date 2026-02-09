@@ -29,6 +29,7 @@ load_dotenv()
 DEBUG = False
 SECRET_KEY = os.getenv("SECRET_KEY")
 TELEGRAM_SECRET_TOKEN = os.getenv("TELEGRAM_SECRET_TOKEN")
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 ALLOWED_HOSTS = ["qalb-house.qpdev.uz", "89.39.95.53", "127.0.0.1", "localhost"]
 
 
