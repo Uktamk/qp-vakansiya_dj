@@ -143,7 +143,7 @@ class UserAdmin(admin.ModelAdmin):
     inlines = [UserQuestionnaireAnswerInline, UserQuestionnaireSessionInline]
     # model = models.User
     list_display = "pk", "first_name", "telegram_id", "is_blocked", "phone_number"
-    list_filter = ("is_blocked", "is_interviewed", "sessions__status")
+    list_filter = ("is_blocked", "is_interviewed", "sessions__status", "session__isnull")
     search_fields = (
         "telegram_username",
         "telegram_id",
