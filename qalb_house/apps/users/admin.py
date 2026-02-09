@@ -51,7 +51,7 @@ class UserAdmin(admin.ModelAdmin):
     list_filter = (
         "is_blocked",
         "is_interviewed",
-        "session_status"
+        "session__status"
     )
     search_fields = ("telegram_username", "telegram_id", "first_name",)
     readonly_fields = ("password", "username", "last_login")
