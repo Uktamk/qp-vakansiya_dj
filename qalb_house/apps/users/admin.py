@@ -138,12 +138,26 @@ def mail_users_than_delete(modeladmin, request, queryset):
         level="info",
     )
 
+class HasSessionFilter(admin.SimpleListFilter):
+    title = "Наличие сессии"
+    parameter_name = "has_session"
+
+    def lookups(self, request, model_admin):
+        return (("yes", "Есть"), ("no", "Нет"))
+
+    def queryset(self, request, qs):
+        v = self.value()
+        if v == "yes":
+            return qs.filter(sessions__isnull=False).distinct()
+        if v == "no":
+            return qs.filter(sessions__isnull=True)
+        return qs
 
 class UserAdmin(admin.ModelAdmin):
     inlines = [UserQuestionnaireAnswerInline, UserQuestionnaireSessionInline]
     # model = models.User
     list_display = "pk", "first_name", "telegram_id", "is_blocked", "phone_number"
-    list_filter = ("is_blocked", "is_interviewed", "sessions__status", "sessions__isnull")
+    list_filter = ("is_blocked", "is_interviewed", "sessions__status", HasSessionFilter)
     search_fields = (
         "telegram_username",
         "telegram_id",
