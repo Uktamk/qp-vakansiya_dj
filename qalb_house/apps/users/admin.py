@@ -97,14 +97,13 @@ Buning uchun pastdagi tugmani bosing 👇🏻
                     ),
                 )
                 time.sleep(0.3)
+                _delete_user_by_telegram_id(telegram_id)
 
             except (ApiException, ApiTelegramException) as e:
                 logger.warning(
                     "Telegram user unreachable, deleting user telegram_id=%s",
                     telegram_id,
                 )
-
-                _delete_user_by_telegram_id(telegram_id)
 
             except Exception as e:
                 logger.exception(
