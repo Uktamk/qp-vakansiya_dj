@@ -117,6 +117,56 @@ Buning uchun pastdagi tugmani bosing 👇🏻
         logger.exception("Fatal error in broadcast thread: %s", e)
 
 
+def _send_broadcast_message_2(users):
+    try:
+        bot = telebot.TeleBot(
+            token=settings.TELEGRAM_BOT_TOKEN,
+            parse_mode="HTML",
+        )
+
+        for user in users:
+            user_id = user["id"]
+            telegram_id = user["telegram_id"]
+
+            if not telegram_id:
+                continue
+
+            try:
+                bot.send_message(
+                    chat_id=int(telegram_id),
+                    text="""
+<b>Хайрли кун </b>🕊
+Сўровномани охиригача тўлдирганингиз учун раҳмат 🌸
+
+Сизга батафсил маълумот беришимиз учун телефон рақамингизни қолдиришни унутибсиз ☺️
+
+🫶🏻 <i>Агар сизга <b>"QALB HOUSE"</b> қизиқ бўлса, менеджеримиз билан +998940080237 рақами орқали боғланишингиз мумкин</i>   
+""",
+                    reply_markup=telebot.util.quick_markup(
+                        {"Tel raqam yuborish": {"callback_data": "start"}},
+                        {"Qiziq emas", {"callback_data": "block_the_bot"}},
+                    ),
+                )
+                time.sleep(0.3)
+
+            except (ApiException, ApiTelegramException) as e:
+                logger.warning(
+                    "Telegram user unreachable, deleting user telegram_id=%s",
+                    telegram_id,
+                )
+
+            except Exception as e:
+                logger.exception(
+                    "Send error user_id=%s telegram_id=%s: %s",
+                    user_id,
+                    telegram_id,
+                    e,
+                )
+
+    except Exception as e:
+        logger.exception("Fatal error in broadcast thread: %s", e)
+
+
 @admin.action(description="Выслать сообщение и удалить недоступных пользователей")
 def mail_users_than_delete(modeladmin, request, queryset):
     users = list(queryset.values("id", "telegram_id"))
@@ -138,9 +188,33 @@ def mail_users_than_delete(modeladmin, request, queryset):
         level="info",
     )
 
+
+@admin.action(description="Выслать сообщение waiting_for_contact пользователей")
+def mail_users_waiting_for_contact(modeladmin, request, queryset):
+    users = list(queryset.values("id", "telegram_id"))
+
+    if not users:
+        modeladmin.message_user(request, "Выберите пользователей", level="error")
+        return
+
+    t = threading.Thread(
+        target=_send_broadcast_message_2,
+        args=(users,),
+        daemon=True,
+    )
+    t.start()
+
+    modeladmin.message_user(
+        request,
+        f"Фоновая рассылка запущена для {len(users)} пользователей.",
+        level="info",
+    )
+
+
 @admin.action(description="Заблокировать выбранных пользователей")
 def block_users(modeladmin, request, queryset):
     queryset.update(is_blocked=True)
+
 
 class HasSessionFilter(admin.SimpleListFilter):
     title = "Наличие сессии"
@@ -157,6 +231,7 @@ class HasSessionFilter(admin.SimpleListFilter):
             return qs.filter(sessions__isnull=True)
         return qs
 
+
 class UserAdmin(admin.ModelAdmin):
     inlines = [UserQuestionnaireAnswerInline, UserQuestionnaireSessionInline]
     # model = models.User
@@ -168,7 +243,11 @@ class UserAdmin(admin.ModelAdmin):
         "first_name",
     )
     readonly_fields = ("password", "username", "last_login")
-    actions = (mail_users_than_delete, block_users, )
+    actions = (
+        mail_users_than_delete,
+        block_users,
+        mail_users_waiting_for_contact,
+    )
     fieldsets = (
         (
             ("Telegram / Custom fields"),

@@ -218,81 +218,106 @@ class AnswerForPostFirstQuestion(views.APIView):
             )
 
 
+def parse_bool(v):
+    if isinstance(v, bool):
+        return v
+    if v is None:
+        return None
+    if isinstance(v, (int, float)):
+        return bool(v)
+    if isinstance(v, str):
+        s = v.strip().lower()
+        if s in ("true", "1", "yes", "y", "ok", "да"):
+            return True
+        if s in ("false", "0", "no", "n", "cancel", "нет"):
+            return False
+    return None
+
+
 class AnswerForPostSecondQuestion(views.APIView):
     permission_classes = [p.TelegramBotPermission]
 
     def post(self, request):
         telegram_id = request.data.get("telegram_id")
         phone_number = request.data.get("phone_number")
-        rstatus = request.data.get("status")
+        raw_status = request.data.get("status")
+        is_ok = parse_bool(raw_status)
+
         if not telegram_id:
             return response.Response(
-                data={
-                    "message": "telegram_id is required",
-                    "ok": False,
-                },
+                {"message": "telegram_id is required", "ok": False},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        if not phone_number:
+
+        if is_ok is None:
             return response.Response(
-                data={
-                    "message": "phone_number is required",
-                    "ok": False,
-                },
+                {"message": "status must be boolean (true/false)", "ok": False},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        if not rstatus:
+
+        if is_ok and not phone_number:
             return response.Response(
-                data={
-                    "message": "status is required",
-                    "ok": False,
-                },
+                {"message": "phone_number is required when status=true", "ok": False},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+
         try:
             user = users_m.User.objects.get(telegram_id=telegram_id)
-            session = user.sessions.all().first()
         except users_m.User.DoesNotExist:
             return response.Response(
+                {"message": "User does not exist", "ok": False},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # берем активную сессию, если нет — последнюю
+        session = (
+            user.sessions.filter(is_finished=False).order_by("-started_at").first()
+            or user.sessions.order_by("-started_at").first()
+        )
+        if not session:
+            return response.Response(
+                {"message": "Session not found", "ok": False},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if (
+            session.status
+            != users_m.UserQuestionnaireSession.STATUS_CHOICES.waiting_for_answer_2
+        ):
+            return response.Response(
                 data={
-                    "message": "User does not exist",
+                    "message": "Session is not waiting for answer 2",
                     "ok": False,
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        if rstatus:
-            user.phone_number = phone_number
-            user.is_interviewed = True
-            session.status = users_m.UserQuestionnaireSession.STATUS_CHOICES.FINISHED
-            session.is_finished = True
-            session.finished_at = timezone.now()
-            session.reply_text = """
-✅ Kontaktlaringiz qabul qilindi. 
+        user.is_interviewed = True
 
-🥰 Sizga tez orada bog'lanamiz.
-"""
-            session.save()
+        session.status = users_m.UserQuestionnaireSession.STATUS_CHOICES.FINISHED
+        session.is_finished = True
+        session.finished_at = timezone.now()
+
+        if is_ok:
+            user.phone_number = phone_number
+            session.reply_text = (
+                "✅ Kontaktlaringiz qabul qilindi.\n\n🥰 Sizga tez orada bog'lanamiz."
+            )
             user.save()
+            session.save()
             return response.Response(
-                data={
-                    "message": "User phone number updated",
-                    "ok": True,
-                },
+                {"message": "User phone number updated", "ok": True},
                 status=status.HTTP_200_OK,
             )
         else:
             user.phone_number = None
-            user.is_interviewed = True
             user.is_blocked = True
-            session.status = users_m.UserQuestionnaireSession.STATUS_CHOICES.FINISHED
-            session.is_finished = True
-            session.finished_at = timezone.now()
-            session.reply_text = """"❤️"Qalb house"ga qiziqish bildirganingiz va e'tiboringiz uchun rahmat!"""
+            session.reply_text = (
+                "❤️ “Qalb house”ga qiziqish bildirganingiz va e'tiboringiz uchun rahmat!"
+            )
+            user.save()
             session.save()
+            # это не ошибка запроса, просто отказ
             return response.Response(
-                data={
-                    "message": "User phone number not updated",
-                    "ok": False,
-                },
+                {"message": "User blocked", "ok": False},
                 status=status.HTTP_400_BAD_REQUEST,
             )
