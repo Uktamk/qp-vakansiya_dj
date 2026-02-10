@@ -318,6 +318,6 @@ class AnswerForPostSecondQuestion(views.APIView):
             session.save()
             # это не ошибка запроса, просто отказ
             return response.Response(
-                {"message": "User blocked", "ok": False},
-                status=status.HTTP_400_BAD_REQUEST,
+                {"message": "User blocked", "ok": True},
+                status=status.HTTP_200_OK,
             )
