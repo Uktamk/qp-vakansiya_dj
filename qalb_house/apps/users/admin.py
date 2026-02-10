@@ -144,7 +144,7 @@ def _send_broadcast_message_2(users):
 """,
                     reply_markup=telebot.util.quick_markup(
                         {"Tel raqam yuborish": {"callback_data": "start"}},
-                        {"Qiziq emas", {"callback_data": "block_the_bot"}},
+                        {"Qiziq emas": {"callback_data": "block_the_bot"}},
                     ),
                 )
                 time.sleep(0.3)
