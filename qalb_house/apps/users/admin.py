@@ -138,6 +138,10 @@ def mail_users_than_delete(modeladmin, request, queryset):
         level="info",
     )
 
+@admin.action(description="Заблокировать выбранных пользователей")
+def block_users(modeladmin, request, queryset):
+    queryset.update(is_blocked=True)
+
 class HasSessionFilter(admin.SimpleListFilter):
     title = "Наличие сессии"
     parameter_name = "has_session"
@@ -164,7 +168,7 @@ class UserAdmin(admin.ModelAdmin):
         "first_name",
     )
     readonly_fields = ("password", "username", "last_login")
-    actions = (mail_users_than_delete,)
+    actions = (mail_users_than_delete, block_users, )
     fieldsets = (
         (
             ("Telegram / Custom fields"),

@@ -200,6 +200,7 @@ class AnswerForPostFirstQuestion(views.APIView):
 ❤️"Qalb house"ga qiziqish bildirganingiz va e'tiboringiz uchun rahmat!
 """
                 session.save()
+                user.save()
                 return response.Response(
                     data={
                         "message": "Session status updated",
