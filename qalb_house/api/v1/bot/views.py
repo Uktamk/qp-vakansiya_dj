@@ -199,7 +199,7 @@ class AnswerForPostFirstQuestion(views.APIView):
                 user.is_interviewed = True
                 user.is_blocked = True
                 session.reply_text = """
-❤️"Qalb house"ga qiziqish bildirganingiz va e'tiboringiz uchun rahmat!
+❤️"Qalb house"га қизиқиш билдирганингиз ва эътиборингиз учун раҳмат!
 """
                 session.save()
                 user.save()
@@ -302,7 +302,7 @@ class AnswerForPostSecondQuestion(views.APIView):
         if is_ok:
             user.phone_number = phone_number
             session.reply_text = (
-                "✅ Kontaktlaringiz qabul qilindi.\n\n🥰 Sizga tez orada bog'lanamiz."
+                "✅ Контактларингиз қабул қилинди.\n\n🥰 Сизга тез орада боғланамиз."
             )
             user.save()
             session.save()
@@ -314,7 +314,7 @@ class AnswerForPostSecondQuestion(views.APIView):
             user.phone_number = None
             user.is_blocked = True
             session.reply_text = (
-                "❤️ “Qalb house”ga qiziqish bildirganingiz va e'tiboringiz uchun rahmat!"
+                "❤️ “Qalb house”га қизиқиш билдирганингиз ва эътиборингиз учун раҳмат!"
             )
             user.save()
             session.save()
