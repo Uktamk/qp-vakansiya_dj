@@ -32,7 +32,7 @@ class CreateUserPollAnswerAPIView(views.APIView):
             session = user.sessions.all().first()
             if not session:
                 raise serializers.ValidationError("Сессия не найдена")
-            if session.questionnaire_id != questionnaire.ordering:
+            if session.current_ordering != questionnaire.ordering:
                 raise serializers.ValidationError("Это не текущий вопрос сессии")
             answers = list(questionnaire.answers.order_by("ordering"))
             idx = validated_data["answer_id"]
