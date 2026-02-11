@@ -26,7 +26,7 @@ class CreateUserPollAnswerAPIView(views.APIView):
         validated_data = serializer.validated_data
         try:
             questionnaire = m.Questionnaire.objects.get(
-                id=validated_data["questionnaire_id"]
+                ordering=validated_data["questionnaire_id"]
             )
             user = users_m.User.objects.get(telegram_id=validated_data["telegram_id"])
             session = user.sessions.all().first()
