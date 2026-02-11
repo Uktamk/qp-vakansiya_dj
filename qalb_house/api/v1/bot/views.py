@@ -11,7 +11,7 @@ class GetQuestionnaireAPIView(generics.RetrieveAPIView):
     permission_classes = [p.TelegramBotPermission]
     queryset = m.Questionnaire.objects.filter(is_draft=False)
     serializer_class = s.QuestionnaireSerializer
-    lookup_field = "id"
+    lookup_field = "ordering"
 
 
 class CreateUserPollAnswerAPIView(views.APIView):
@@ -45,7 +45,9 @@ class CreateUserPollAnswerAPIView(views.APIView):
                     questionnaire_answer=answer,
                 )
                 next_questionnaire = (
-                    m.Questionnaire.objects.filter(ordering__gt=questionnaire.ordering)
+                    m.Questionnaire.objects.filter(
+                        ordering__gt=questionnaire.ordering, is_draft=False
+                    )
                     .order_by("ordering")
                     .first()
                 )
@@ -58,7 +60,7 @@ class CreateUserPollAnswerAPIView(views.APIView):
                             "message": "Answer is correct, moving to next question",
                             "ok": True,
                             "status_code": "moving_to_next_question",
-                            "next_questionnaire": next_questionnaire.id,
+                            "next_questionnaire": next_questionnaire.ordering,
                         },
                         status=status.HTTP_200_OK,
                     )

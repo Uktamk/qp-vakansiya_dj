@@ -3,7 +3,7 @@ from api.v1.bot import views
 
 urlpatterns = [
     path(
-        "questionnaires/get/<int:id>/",
+        "questionnaires/get/<int:ordering>/",
         views.GetQuestionnaireAPIView.as_view(),
     ),
     path(
