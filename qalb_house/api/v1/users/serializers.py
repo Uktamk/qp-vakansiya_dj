@@ -1,9 +1,11 @@
 from rest_framework import serializers
 from users import models as m
+from ..bot import serializers as bot_serializers
 
 
 class UserQuestionnaireSessionSerializer(serializers.ModelSerializer):
     # questionnaire = serializers.StringRelatedField()
+    questionnaire = bot_serializers.QuestionnaireSerializer()
 
     class Meta:
         model = m.UserQuestionnaireSession
