@@ -26,11 +26,11 @@ load_dotenv()
 # SECURITY WARNING: keep the secret key used in production secret!
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = False
 SECRET_KEY = os.getenv("SECRET_KEY")
 TELEGRAM_SECRET_TOKEN = os.getenv("TELEGRAM_SECRET_TOKEN")
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
-ALLOWED_HOSTS = ["qalb-house.qpdev.uz", "89.39.95.53", "127.0.0.1", "localhost"]
+ALLOWED_HOSTS = ["qp-hiring.qpdev.uz", "89.39.95.53", "127.0.0.1", "localhost"]
 
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 15000
 # Application definition
