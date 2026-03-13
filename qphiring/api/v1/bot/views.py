@@ -21,6 +21,7 @@ class CreateUserPollAnswerAPIView(views.APIView):
         self,
         request,
     ):
+        print(request.data)
         serializer = s.ValidateUserPollAnswerSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         validated_data = serializer.validated_data
@@ -34,16 +35,49 @@ class CreateUserPollAnswerAPIView(views.APIView):
                 raise serializers.ValidationError("Сессия не найдена")
             if session.questionnaire.ordering != questionnaire.ordering:
                 raise serializers.ValidationError("Это не текущий вопрос сессии")
-            answers = list(questionnaire.answers.order_by("ordering"))
-            idx = validated_data["answer_id"]
-            if idx < 0 or idx >= len(answers):
-                raise serializers.ValidationError("Некорректный индекс ответа")
-            answer = answers[idx]
-            if answer.is_correct:
+            if (
+                validated_data["answer_id"] is None
+                and validated_data["open_ended_answer"] is None
+            ):
+                return response.Response(
+                    data={
+                        "message": "answer_id or open_ended_answer is required",
+                        "ok": False,
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if (
+                not questionnaire.is_open_ended_question
+                and validated_data["answer_id"] is None
+            ):
+                return response.Response(
+                    data={
+                        "message": "answer_id is required",
+                        "ok": False,
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if questionnaire.is_open_ended_question:
+                is_correct = True
+                answer = validated_data["open_ended_answer"]
                 m.UserQuestionnaireAnswer.objects.create(
                     user=user,
-                    questionnaire_answer=answer,
+                    questionnaire_answers=answer,
+                    # questionnaire_answer=answer,
                 )
+            else:
+                answers = list(questionnaire.answers.order_by("ordering"))
+                idx = validated_data["answer_id"]
+                if idx < 0 or idx >= len(answers):
+                    raise serializers.ValidationError("Некорректный индекс ответа")
+                answer = answers[idx]
+                m.UserQuestionnaireAnswer.objects.create(
+                    user=user,
+                    questionnaire_answers=answer.text,
+                    # questionnaire_answer=answer,
+                )
+                is_correct = answer.is_correct
+            if is_correct:
                 next_questionnaire = (
                     m.Questionnaire.objects.filter(
                         ordering__gt=questionnaire.ordering, is_draft=False
@@ -80,10 +114,6 @@ class CreateUserPollAnswerAPIView(views.APIView):
                         status=status.HTTP_200_OK,
                     )
             else:
-                m.UserQuestionnaireAnswer.objects.create(
-                    user=user,
-                    questionnaire_answer=answer,
-                )
                 session.is_finished = True
                 session.finished_at = timezone.now()
                 session.status = (
@@ -199,7 +229,9 @@ class AnswerForPostFirstQuestion(views.APIView):
                 user.is_interviewed = True
                 user.is_blocked = True
                 session.reply_text = """
-❤️"Qalb house"га қизиқиш билдирганингиз ва эътиборингиз учун раҳмат!
+Маълумотларингизни сақлаб олдик
+
+Вакансияга қизиқиш билдирганингиз учун раҳмат!😊
 """
                 session.save()
                 user.save()
@@ -313,9 +345,7 @@ class AnswerForPostSecondQuestion(views.APIView):
         else:
             user.phone_number = None
             user.is_blocked = True
-            session.reply_text = (
-                "❤️ “Qalb house”га қизиқиш билдирганингиз ва эътиборингиз учун раҳмат!"
-            )
+            session.reply_text = "Маълумотларингизни сақлаб олдик\n\nВакансияга қизиқиш билдирганингиз учун раҳмат!😊"
             user.save()
             session.save()
             # это не ошибка запроса, просто отказ

@@ -1,5 +1,7 @@
+from django import forms
 from django.contrib import admin
 from . import models
+from django.db import models as django_models
 
 
 class QuestionnaireAnswerModelAdmin(admin.ModelAdmin):
@@ -18,7 +20,28 @@ class QuestionnaireModelAdmin(admin.ModelAdmin):
     inlines = [
         QuestionnaireAnswerInline,
     ]
-    list_display = ["name", "is_draft", "created_at", "updated_at"]
+    list_filter = [
+        "is_draft",
+        "is_open_ended_question",
+    ]
+    list_editable = [
+        "ordering",
+        "is_draft",
+        "is_open_ended_question",
+    ]
+    list_display = (
+        "name",
+        "ordering",
+        "is_draft",
+        "is_open_ended_question",
+        "created_at",
+        "updated_at",
+    )
+    formfield_overrides = {
+        django_models.IntegerField: {
+            "widget": forms.NumberInput(attrs={"style": "width:80px;"})
+        },
+    }
 
 
 admin.site.register(models.Questionnaire, QuestionnaireModelAdmin)

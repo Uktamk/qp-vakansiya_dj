@@ -16,9 +16,10 @@ logger = logging.getLogger(__name__)
 class UserQuestionnaireAnswerInline(admin.TabularInline):
     model = bot_models.UserQuestionnaireAnswer
     extra = 0
+    # filter_horizontal = ("questionnaire_answers",)
     readonly_fields = (
         # "user",
-        "questionnaire_answer",
+        "questionnaire_answers",
         # "is_correct",
         "created_at",
     )
@@ -30,6 +31,8 @@ class UserQuestionnaireAnswerInline(admin.TabularInline):
     #     return format_html('<span style="color:red;">{}</span>', "✘")
 
     # is_correct_icon.boolean = True
+    verbose_name = "Ответ"
+    verbose_name_plural = "Ответы"
 
     has_add_permission = lambda self, request, obj: False
     has_change_permission = lambda self, request, obj: False
@@ -47,6 +50,8 @@ class UserQuestionnaireSessionInline(admin.TabularInline):
     #     return format_html('<span style="color:red;">{}</span>', "✘")
 
     # is_correct_icon.boolean = True
+    verbose_name = "Сессия"
+    verbose_name_plural = "Сессии"
 
     has_add_permission = lambda self, request, obj: False
     has_change_permission = lambda self, request, obj: False
